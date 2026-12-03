@@ -33,6 +33,7 @@ require_relative "givebutter/resources/transactions"
 require_relative "givebutter/resources/webhooks"
 require_relative "givebutter/resources/sso"
 require_relative "givebutter/client"
+require_relative "givebutter/configuration"
 
 # A Ruby client for the Givebutter API: https://docs.givebutter.com
 module Givebutter

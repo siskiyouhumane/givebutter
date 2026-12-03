@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 module Givebutter
-  # The entry point: one client per API key.
+  # The entry point: one client per API key, or `Givebutter.client` once
+  # the gem is configured.
   #
   #   client = Givebutter::Client.new(api_key: ENV.fetch("GIVEBUTTER_API_KEY"))
   #   client.contacts.each { |contact| puts contact.primary_email }
@@ -10,15 +11,22 @@ module Givebutter
   # Keys are created in the Givebutter dashboard under Settings, Integrations,
   # API Keys.
   class Client
-    DEFAULT_BASE_URL = "https://api.givebutter.com"
-
     attr_reader :http
 
-    # `base_url` is where the API lives; the versioned path is added per
-    # request. The rest tunes retries and timeouts: see HTTP.
-    def initialize(api_key:, base_url: DEFAULT_BASE_URL, **http_options)
-      @http = HTTP.new(base_url: base_url, token: api_key, **http_options)
+    # Every argument defaults to Givebutter.configuration, so `Client.new` alone
+    # works once the gem is configured. `base_url` is where the API lives;
+    # the versioned path is added per request. The rest tunes retries,
+    # timeouts and logging: see HTTP.
+    def initialize(**options)
+      options = Givebutter.configuration.to_h.merge(options)
+      api_key = options.delete(:api_key).to_s
+      raise ArgumentError, NO_KEY if api_key.strip.empty?
+
+      @http = HTTP.new(token: api_key, **options)
     end
+
+    NO_KEY = "Givebutter needs an API key: pass api_key: to Client.new, or set it with Givebutter.configure " \
+             "(or the GIVEBUTTER_API_KEY environment variable, if your application reads it)."
 
     def campaigns = @campaigns ||= Resources::Campaigns.new(self)
     def contacts = @contacts ||= Resources::Contacts.new(self)

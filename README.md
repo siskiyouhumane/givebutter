@@ -119,17 +119,34 @@ rescue Givebutter::ValidationError => e
 end
 ```
 
-### Options
+### Configuration
+
+Pass everything to `Client.new`, or set it once and use the shared client:
 
 ```ruby
-Givebutter::Client.new(
-  api_key: "...",
-  base_url: "https://api.givebutter.com",  # the versioned path is added per request
-  max_retries: 4,                           # on 429 and 5xx
-  open_timeout: 15, read_timeout: 60,       # seconds
-  user_agent: "myapp/1.0"
-)
+# config/initializers/givebutter.rb
+Givebutter.configure do |config|
+  config.api_key = ENV.fetch("GIVEBUTTER_API_KEY")
+  config.logger = Rails.logger          # optional
+end
+
+Givebutter.client.contacts.each { |contact| ... }   # the shared client, built from the configuration
+Givebutter::Client.new(user_agent: "x")           # a client taking the rest from the configuration
 ```
+
+| Setting | Default | |
+| --- | --- | --- |
+| `api_key` | none | Required, here or on `Client.new` |
+| `base_url` | `https://api.givebutter.com` | The versioned path is added per request |
+| `max_retries` | 4 | On 429 and 5xx |
+| `open_timeout`, `read_timeout` | 15, 60 | Seconds |
+| `user_agent` | `givebutter-ruby/VERSION` | |
+| `logger` | none | A `Logger` (or anything with `debug` and `warn`) |
+
+The logger gets one line per request at debug level (`GET /...path 200 (0.21s)`)
+and one per retry at warn level. The key and the bodies are never logged.
+`Givebutter.reset!` forgets the configuration and the shared client, which tests
+may want.
 
 ### Things worth knowing about the API
 
