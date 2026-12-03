@@ -65,16 +65,27 @@ module Givebutter
         nil
       end
 
-      # Single records sometimes come wrapped in a "data" envelope.
+      # Single records sometimes come wrapped in a "data" envelope, which
+      # holds nothing but data, links and meta. A record of its own with a
+      # "data" field, as a contact activity has, is left whole.
       def unwrap(body)
-        body.is_a?(Hash) && body["data"].is_a?(Hash) ? body["data"] : body
+        return body unless body.is_a?(Hash) && body["data"].is_a?(Hash)
+
+        (body.keys - ENVELOPE).empty? ? body["data"] : body
       end
 
+      ENVELOPE = %w[data links meta].freeze
+
       # A path from literal segments ("v1/contacts", "activities") and ids.
-      # An id with anything unusual in it is percent-encoded.
+      # An id with anything unusual in it is percent-encoded; a blank one
+      # is refused, since the path without it would name something else.
       def path(*parts)
-        parts.map { |part| part.to_s.match?(LITERAL) ? part.to_s : URI::DEFAULT_PARSER.escape(part.to_s, UNSAFE) }
-             .join("/")
+        parts.map do |part|
+          text = part.to_s
+          raise ArgumentError, "a blank id can't go in a path (#{parts.inspect})" if text.strip.empty?
+
+          text.match?(LITERAL) ? text : URI::DEFAULT_PARSER.escape(text, UNSAFE)
+        end.join("/")
       end
     end
   end

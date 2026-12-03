@@ -118,6 +118,21 @@ module Givebutter
       assert_equal ["req"], error.errors["first_name"]
     end
 
+    def test_a_record_with_its_own_data_field_is_not_mistaken_for_an_envelope
+      stub_request(:post, "#{BASE}/v1/contacts/42/activities")
+        .to_return(json_response({ "id" => 9, "type" => "note", "data" => { "note" => "Called back" } }))
+
+      activity = client.contacts.activities(42).create(type: "note", note: "Called back")
+
+      assert_equal 9, activity.id
+      assert_equal({ "note" => "Called back" }, activity.data)
+    end
+
+    def test_a_blank_id_is_refused_rather_than_sent
+      assert_raises(ArgumentError) { client.contacts.find("") }
+      assert_raises(ArgumentError) { client.contacts.activities(42).delete(nil) }
+    end
+
     def test_contact_activities_are_scoped_to_their_contact
       stub_list("v1/contacts/42/activities", [{ "id" => 1, "type" => "note" }], query: { type: "note" })
       stub_request(:post, "#{BASE}/v1/contacts/42/activities").to_return(json_response({ "id" => 2 }))

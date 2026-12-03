@@ -159,7 +159,19 @@ may want.
 - Givebutter returns a contact's own addresses without ids, so there is no
   way to name one for `remove_address_ids` from the API alone.
 - A transaction needs a campaign (`campaign_code`) and a contact
-  (`contact_id`, or a name and email for Givebutter to match or create).
+  (`contact_id`, or a name and email for Givebutter to match or create),
+  and its `transacted_at` must be in the past, strictly.
+- `transactions.update` works only on transactions entered as offline
+  payments in the dashboard. Everything created through the API, cash and
+  deposited checks included, comes back `is_offline: false` and answers
+  422 "Only offline transactions can be updated via the public API". There
+  is no way to delete a transaction through the API either, so a
+  transaction created by mistake stays.
+- `external_id` and `external_label` on a transaction create are stored
+  and come back as an object (`id`, `label`, `external_id`, timestamps);
+  they can't be changed afterwards.
+- A contact activity of type `note` keeps the note text in `data.note`;
+  `subject` is accepted but not returned. Activities can be deleted.
 - The rate limit is 500 requests a minute per key.
 
 ## Development
