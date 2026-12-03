@@ -1,0 +1,81 @@
+# frozen_string_literal: true
+
+module Givebutter
+  module Resources
+    # What every group of endpoints shares: one page or every record of a
+    # list, one record, and the writes, each answered as typed records.
+    class Base
+      # The most records Givebutter puts on a page; `each` asks for this
+      # many so a long list takes as few requests as it can.
+      MAX_PER_PAGE = 100
+
+      # What may pass into a path as it is: letters, digits and the
+      # punctuation of our own segments. Anything else in an id is encoded.
+      LITERAL = %r{\A[A-Za-z0-9_./-]+\z}
+      UNSAFE = /[^A-Za-z0-9_.~-]/
+
+      def initialize(client)
+        @client = client
+      end
+
+      protected
+
+      attr_reader :client
+
+      def http = client.http
+
+      # One page of `path`, as a Page whose `next_page` fetches the one after.
+      def page_of(path, params, record:)
+        page = Integer(params.fetch(:page, params.fetch("page", 1)))
+        Page.from(http.get(path, params), record: record) do
+          page_of(path, params.merge(page: page + 1), record: record)
+        end
+      end
+
+      # Every record of `path`, page after page, lazily. Without a block,
+      # an Enumerator.
+      def each_of(path, params, record:, &block)
+        return to_enum(:each_of, path, params, record: record) unless block_given?
+
+        params = { page: 1, per_page: MAX_PER_PAGE }.merge(params)
+        page = page_of(path, params, record: record)
+        loop do
+          page.each(&block)
+          break if page.empty? || !page.next_page?
+
+          page = page.next_page
+        end
+      end
+
+      def one(path, params = {}, record:)
+        record.new(unwrap(http.get(path, params)))
+      end
+
+      def create(path, body, record:)
+        record.new(unwrap(http.post(path, body)))
+      end
+
+      def update(path, body, record:)
+        record.new(unwrap(http.put(path, body)))
+      end
+
+      # Deletes answer nothing on success.
+      def destroy(path)
+        http.delete(path)
+        nil
+      end
+
+      # Single records sometimes come wrapped in a "data" envelope.
+      def unwrap(body)
+        body.is_a?(Hash) && body["data"].is_a?(Hash) ? body["data"] : body
+      end
+
+      # A path from literal segments ("v1/contacts", "activities") and ids.
+      # An id with anything unusual in it is percent-encoded.
+      def path(*parts)
+        parts.map { |part| part.to_s.match?(LITERAL) ? part.to_s : URI::DEFAULT_PARSER.escape(part.to_s, UNSAFE) }
+             .join("/")
+      end
+    end
+  end
+end
