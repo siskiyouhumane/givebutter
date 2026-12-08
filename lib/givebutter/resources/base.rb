@@ -25,10 +25,13 @@ module Givebutter
       def http = client.http
 
       # One page of `path`, as a Page whose `next_page` fetches the one after.
+      # Keys are made strings first, so `page:` and "page" can't both reach
+      # the query.
       def page_of(path, params, record:)
-        page = Integer(params.fetch(:page, params.fetch("page", 1)))
+        params = params.transform_keys(&:to_s)
+        page = Integer(params.fetch("page", 1))
         Page.from(http.get(path, params), record: record) do
-          page_of(path, params.merge(page: page + 1), record: record)
+          page_of(path, params.merge("page" => page + 1), record: record)
         end
       end
 
@@ -37,7 +40,7 @@ module Givebutter
       def each_of(path, params, record:, &block)
         return to_enum(:each_of, path, params, record: record) unless block_given?
 
-        params = { page: 1, per_page: MAX_PER_PAGE }.merge(params)
+        params = { "page" => 1, "per_page" => MAX_PER_PAGE }.merge(params.transform_keys(&:to_s))
         page = page_of(path, params, record: record)
         loop do
           page.each(&block)
@@ -84,8 +87,13 @@ module Givebutter
           text = part.to_s
           raise ArgumentError, "a blank id can't go in a path (#{parts.inspect})" if text.strip.empty?
 
-          text.match?(LITERAL) ? text : URI::DEFAULT_PARSER.escape(text, UNSAFE)
+          text.match?(LITERAL) ? text : percent_encode(text)
         end.join("/")
+      end
+
+      # Every byte outside the unreserved set, as %XX.
+      def percent_encode(text)
+        text.b.gsub(UNSAFE) { |byte| format("%%%02X", byte.ord) }
       end
     end
   end

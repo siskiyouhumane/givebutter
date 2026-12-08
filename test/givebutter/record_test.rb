@@ -63,6 +63,14 @@ module Givebutter
       assert_nil Contact.new({}).recurring_contributions
     end
 
+    def test_the_method_field_reads_as_a_field_and_still_answers_as_object_method_given_a_name
+      transaction = Transaction.new("method" => "cash", "amount" => "25.00")
+
+      assert_equal "cash", transaction.method
+      assert_equal "25.00", transaction.method(:amount).call
+      assert_nil Plan.new({}).method
+    end
+
     def test_records_compare_by_class_and_content
       assert_equal Fund.new("id" => 1), Fund.new(id: 1)
       refute_equal Fund.new("id" => 1), Contact.new("id" => 1)

@@ -24,6 +24,8 @@ module Givebutter
       def attribute(*names, as: nil)
         names.each do |name|
           attributes << name
+          next define_method_reader(as) if name == :method
+
           define_method(name) { cast(self[name], as) }
         end
       end
@@ -32,6 +34,15 @@ module Givebutter
       def flag(*names)
         attribute(*names, as: :boolean)
         names.each { |name| alias_method :"#{name.to_s.delete_prefix('is_')}?", name }
+      end
+
+      private
+
+      # Transactions, plans and payouts have a field called `method`. Its
+      # reader stands in for Object#method, so given a name it still
+      # answers as that does: `transaction.method(:amount)` keeps working.
+      def define_method_reader(as)
+        define_method(:method) { |*args| args.empty? ? cast(self["method"], as) : super(*args) }
       end
     end
 

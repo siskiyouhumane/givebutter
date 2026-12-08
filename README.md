@@ -5,6 +5,11 @@ every endpoint in [Givebutter's API reference](https://docs.givebutter.com/api-r
 campaigns, contacts, transactions, funds, households, recurring plans,
 pledges, tickets, payouts, messages, webhooks and the SSO account endpoints.
 
+> Built and maintained by the [Siskiyou Humane Society](https://siskiyouhumane.org),
+> a nonprofit animal shelter in Siskiyou County, California. If this gem is useful
+> to you, please consider [making a donation](https://siskiyouhumane.org/support/donate)
+> to help the animals in our care.
+
 - No dependencies beyond Ruby's standard library (`net/http` and `json`).
 - Pagination handled for you: `list` gives one page, `each` walks them all.
 - Waits out rate limits (`429`, honouring `Retry-After`) and passing server
@@ -18,8 +23,13 @@ pledges, tickets, payouts, messages, webhooks and the SSO account endpoints.
 
 Requires Ruby 3.2 or newer.
 
+```sh
+gem install givebutter
+```
+
+Or in a `Gemfile`:
+
 ```ruby
-# Gemfile
 gem "givebutter"
 ```
 
@@ -177,12 +187,16 @@ may want.
 ## Development
 
 ```sh
+git clone https://github.com/siskiyouhumane/givebutter
+cd givebutter
 bundle install
 bundle exec rake      # tests and RuboCop
 ```
 
+The tests stub the API with WebMock; nothing touches the network.
+
 Extracted from [giveluv](https://github.com/siskiyouhumane/giveluv), which
-syncs Shelterluv people into Givebutter.
+syncs Shelterluv people into Givebutter and uses this gem to do it.
 
 ## License
 
