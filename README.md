@@ -13,8 +13,9 @@ pledges, tickets, payouts, messages, webhooks and the SSO account endpoints.
 - No dependencies beyond Go's standard library.
 - Pagination handled for you: `List` gives one page, `All` walks them all,
   fetching each page as the loop reaches it.
-- Waits out rate limits (`429`, honouring `Retry-After`) and passing server
-  errors, with a capped back-off, before giving up.
+- Waits out rate limits (`429`, honouring `Retry-After`) and, for a read,
+  passing server errors, with a capped back-off, before giving up. A write
+  is never sent twice on the strength of a server error.
 - Typed records with a field for every documented field, times as
   `time.Time`, flags as `bool`, nested records typed, and the JSON as
   Givebutter sent it still there.
@@ -214,7 +215,7 @@ client, err := givebutter.New(apiKey,
 | Option | Default | |
 | --- | --- | --- |
 | `WithBaseURL` | `https://api.givebutter.com` | The versioned path is added per request |
-| `WithMaxRetries` | 4 | On 429, 500, 502, 503 and 504 |
+| `WithMaxRetries` | 4 | On 429; a read also on 500, 502, 503 and 504 |
 | `WithTimeout` | 60 seconds | For one attempt at a request |
 | `WithConnectTimeout` | 15 seconds | For connecting, the TLS handshake included |
 | `WithUserAgent` | `givebutter-go/VERSION` | |
@@ -222,8 +223,13 @@ client, err := givebutter.New(apiKey,
 | `WithHTTPClient` | the library's own | Its timeouts and redirects are then yours |
 
 A retry waits as long as `Retry-After` says, or 5 seconds more with each
-retry when it says nothing, and never more than 2 minutes. A request is
-sent again whatever its method, a write included. A client is safe to share
+retry when it says nothing, and never more than 2 minutes. A write (a POST,
+PUT, PATCH or DELETE) is sent again only after a 429, which Givebutter
+answers with before it has done anything. After a server error it is not:
+Givebutter may have carried the write out before failing to answer, and a
+transaction made through the API can be neither changed nor deleted, so the
+error comes back to the caller, who can look for the record before trying
+again. A client is safe to share
 between goroutines.
 
 The logger gets one line per request at debug level, with the method, the

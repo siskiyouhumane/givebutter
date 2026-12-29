@@ -83,8 +83,9 @@ func WithBaseURL(baseURL string) Option {
 	return func(s *settings) { s.baseURL = baseURL }
 }
 
-// WithMaxRetries sets how many times a request is sent again after a 429 or
-// a 500, 502, 503 or 504, in place of DefaultMaxRetries. Zero turns retries
+// WithMaxRetries sets how many times a request is sent again after a 429,
+// or a read after a 500, 502, 503 or 504, in place of DefaultMaxRetries. A
+// write is never sent again after a server failure: see retriable. Zero turns retries
 // off.
 func WithMaxRetries(retries int) Option {
 	return func(s *settings) { s.maxRetries = max(retries, 0) }

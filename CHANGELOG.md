@@ -11,6 +11,10 @@ or a walk over them all, retries on 429 and passing server errors, typed
 records and an error type per kind of failure. What changed with the
 language, and what was learned from the API while porting:
 
+- A write is sent again only after a 429. The gem sent any request again
+  after a 500, 502, 503 or 504 as well; a read still is, but a write that
+  Givebutter may already have carried out is not, since a transaction made
+  through the API can be neither changed nor deleted.
 - Every call takes a `context.Context`. `All` is an iterator that fetches a
   page as the loop reaches it.
 - List filters and the fields of a write are typed structs, each with an

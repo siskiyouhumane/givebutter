@@ -243,6 +243,62 @@ func TestARetrySendsTheBodyAgain(t *testing.T) {
 	equal(t, sent[1].body, `{"name":"Pat"}`)
 }
 
+// A server that fails to answer a write may have carried it out all the
+// same, and a transaction made through the API cannot be deleted or changed:
+// a gift sent again would be recorded twice. The owner asked for this on
+// 2026-12-29: "Only retry writes on 429".
+func TestAWriteIsNotSentAgainAfterAServerFailure(t *testing.T) {
+	for _, write := range []struct {
+		method string
+		send   func(a *api) error
+	}{
+		{"POST", func(a *api) error {
+			return a.client.Post(t.Context(), "v1/things", map[string]string{"name": "Pat"}, nil)
+		}},
+		{"PUT", func(a *api) error {
+			return a.client.Put(t.Context(), "v1/things", map[string]string{"name": "Pat"}, nil)
+		}},
+		{"PATCH", func(a *api) error {
+			return a.client.Patch(t.Context(), "v1/things", map[string]string{"name": "Pat"}, nil)
+		}},
+		{"DELETE", func(a *api) error { return a.client.Delete(t.Context(), "v1/things", nil) }},
+	} {
+		for _, failure := range []int{500, 502, 503, 504} {
+			a := newAPI(t)
+			a.on(write.method+" /v1/things", status(failure, ""), ok(`{}`))
+
+			err := write.send(a)
+
+			var failed *ServerError
+			if !errors.As(err, &failed) {
+				t.Fatalf("%s after a %d: got %v, want a ServerError", write.method, failure, err)
+			}
+			equal(t, a.count(write.method, "/v1/things"), 1)
+			equal(t, len(a.waits), 0)
+		}
+	}
+}
+
+func TestAWriteIsSentAgainWhenGivebutterSaysToSlowDown(t *testing.T) {
+	a := newAPI(t)
+	a.on("PATCH /v1/things", reply{status: 429, header: map[string]string{"Retry-After": "1"}}, ok(`{}`))
+
+	if err := a.client.Patch(t.Context(), "v1/things", map[string]string{"name": "Pat"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	equal(t, a.count("PATCH", "/v1/things"), 2)
+}
+
+func TestAReadIsSentAgainAfterAServerFailure(t *testing.T) {
+	a := newAPI(t)
+	a.on("GET /v1/things", status(502, ""), ok(`{}`))
+
+	if err := a.client.Get(t.Context(), "v1/things", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	equal(t, a.count("GET", "/v1/things"), 2)
+}
+
 func TestARejectedKeyIsAnAuthenticationErrorAndIsNotRetried(t *testing.T) {
 	a := newAPI(t)
 	a.on("GET /v1/things", status(401, `{"message":"Unauthenticated."}`))

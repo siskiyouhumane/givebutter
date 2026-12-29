@@ -30,8 +30,8 @@ type answer struct {
 	body   []byte
 }
 
-// send carries out one call: the request, the retries a 429 or a passing
-// server failure earns it, and the debug line. It returns the body of a
+// send carries out one call: the request, the retries its answers earn it
+// (see retriable), and the debug line. It returns the body of a
 // success, nil when that was empty, and otherwise one of this package's
 // errors.
 func (c *Client) send(ctx context.Context, method string, t target, query url.Values, body []byte) ([]byte, error) {
@@ -58,7 +58,7 @@ func (c *Client) send(ctx context.Context, method string, t target, query url.Va
 		if err != nil {
 			return nil, err
 		}
-		if !retriable(got.status) || retries >= c.maxRetries {
+		if !retriable(method, got.status) || retries >= c.maxRetries {
 			break
 		}
 		retries++
@@ -138,11 +138,19 @@ func withoutAddress(err error) error {
 	return err
 }
 
-func retriable(status int) bool {
+// retriable tells whether a request that got this answer is sent again. A
+// 429 always is: Givebutter turned the request away before doing anything
+// with it. A server failure that may pass is another matter, since the
+// server may have carried the request out before it failed to say so, and
+// a gift recorded twice cannot be taken back: Givebutter's API can neither
+// delete nor change a transaction it created. So only a request that
+// changes nothing is sent again after one.
+func retriable(method string, status int) bool {
 	switch status {
-	case http.StatusTooManyRequests, http.StatusInternalServerError, http.StatusBadGateway,
-		http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+	case http.StatusTooManyRequests:
 		return true
+	case http.StatusInternalServerError, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+		return method == http.MethodGet || method == http.MethodHead
 	}
 	return false
 }
