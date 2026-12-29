@@ -1,7 +1,3 @@
+# What a build of the Ruby gem on the ruby branch leaves behind.
 *.gem
-/.bundle/
-/coverage/
-/doc/
 /pkg/
-/tmp/
-Gemfile.lock
